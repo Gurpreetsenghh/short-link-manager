@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { db } from "../db.js";
+import { getClicksByDayLast7 } from "./stats.js";
+
 import {
   generateRandomSlug,
   isValidSlugFormat,
@@ -93,4 +95,65 @@ linksRouter.get("/", (req, res) => {
     limit,
     total,
   });
+});
+
+// GET /api/links/:id — detail + 7-day stats
+linksRouter.get("/:id", (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "invalid_id" });
+  }
+
+  const row = db.prepare("SELECT * FROM links WHERE id = ?").get(id);
+  if (!row) {
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  const clicksByDay = getClicksByDayLast7(id);
+
+  res.json({
+    link: toClientLink(row),
+    clicksByDay,
+  });
+});
+
+// PATCH /api/links/:id — disable/enable
+linksRouter.patch("/:id", (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "invalid_id" });
+  }
+
+  const { disabled } = req.body ?? {};
+  if (typeof disabled !== "boolean") {
+    return res.status(400).json({ error: "invalid_disabled_value" });
+  }
+
+  const existing = db.prepare("SELECT id FROM links WHERE id = ?").get(id);
+  if (!existing) {
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  db.prepare("UPDATE links SET disabled = ? WHERE id = ?").run(disabled ? 1 : 0, id);
+
+  const row = db.prepare("SELECT * FROM links WHERE id = ?").get(id);
+  res.json(toClientLink(row));
+});
+
+// DELETE /api/links/:id
+linksRouter.delete("/:id", (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "invalid_id" });
+  }
+
+  const existing = db.prepare("SELECT id FROM links WHERE id = ?").get(id);
+  if (!existing) {
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  // clicks rows are removed automatically via ON DELETE CASCADE in the schema
+  db.prepare("DELETE FROM links WHERE id = ?").run(id);
+
+  res.status(204).send();
 });
