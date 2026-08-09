@@ -1,27 +1,19 @@
-import { useEffect, useState } from "react";
-import { listLinks, type Link } from "./api";
+import { Routes, Route, Link as RouterLink } from "react-router-dom";
+import ListPage from "./pages/ListPage";
+import DetailPage from "./pages/DetailPage";
 
 export default function App() {
-  const [links, setLinks] = useState<Link[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    listLinks({})
-      .then((res) => setLinks(res.items))
-      .catch((e) => setError(e.message));
-  }, []);
-
   return (
-    <div style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <h1>Short Link Manager</h1>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      <ul>
-        {links.map((l) => (
-          <li key={l.id}>
-            {l.slug} → {l.destination} ({l.clickCount} clicks)
-          </li>
-        ))}
-      </ul>
+    <div style={{ maxWidth: 900, margin: "0 auto", padding: 24, fontFamily: "sans-serif" }}>
+      <h1>
+        <RouterLink to="/" style={{ textDecoration: "none", color: "inherit" }}>
+          Short Link Manager
+        </RouterLink>
+      </h1>
+      <Routes>
+        <Route path="/" element={<ListPage />} />
+        <Route path="/links/:id" element={<DetailPage />} />
+      </Routes>
     </div>
   );
 }
